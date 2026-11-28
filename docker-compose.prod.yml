@@ -6,6 +6,12 @@
 # (.github/workflows/image.yml). The host then needs no JDK, no Gradle and no spare RAM
 # or minutes for a build.
 #
+# TLS: Caddy is the public entry point and gets its certificate from Let's Encrypt by
+# itself (free, renewed automatically). It needs ports 80 and 443 open, and SITE_ADDRESS
+# must already point at this host. The game server is not published to the internet: the
+# proxy is the only way in, which is what makes the per-address limits honest, because
+# X-Forwarded-For is written by Caddy and cannot be forged by a client.
+#
 # Deploy over SSH (plans with CLI):
 #   git clone https://github.com/TattletaleStrangler/GomokuBackend.git /opt/gomoku
 #   cd /opt/gomoku && cp .env.example .env && nano .env
@@ -14,6 +20,32 @@
 # Deploy with Portainer (Stacks → Add stack): the Repository method with this file as the
 # compose path, or Web editor with the text below; values go into the Environment
 # variables section. Step by step: USER_ACTION.md §13.
+
+configs:
+  # The Caddyfile lives here rather than in a file next to this one, so that a stack
+  # created by pasting the text (Portainer's Web editor) works too: there is no checkout
+  # on the host in that case, and Caddy would find no configuration to read.
+  #
+  # The domain is written as a Compose variable on purpose: Compose renders this block
+  # before Caddy ever sees it, so the value comes from the stack's environment variables.
+  caddyfile:
+    content: |
+      {
+        # To receive certificate notices from Let's Encrypt, put the address in place of
+        # the placeholder below (Caddy renews by itself, this is only for the mail):
+        # email replace-me@example.com
+      }
+
+      ${SITE_ADDRESS:-mermaidman.duckdns.org} {
+        encode zstd gzip
+
+        # No security headers here on purpose: Spring Security already sends
+        # Strict-Transport-Security and X-Content-Type-Options whenever the request
+        # arrived over HTTPS, which Caddy reports in X-Forwarded-Proto.
+
+        # REST and the WebSocket (/ws/game) both; Caddy upgrades the socket itself.
+        reverse_proxy app:8080
+      }
 
 services:
   postgres:
@@ -48,8 +80,8 @@ services:
       JWT_ACCESS_TTL: ${JWT_ACCESS_TTL:-PT15M}
       JWT_REFRESH_TTL: ${JWT_REFRESH_TTL:-P30D}
       ADMIN_NICKNAME: ${ADMIN_NICKNAME:-}
-      # Public contact on /legal/privacy and /legal/delete-account: Google Play requires
-      # it, so never leave it empty on a public host.
+      # Public contact on /legal/privacy and /legal/delete-account: Google Play and
+      # RuStore require it, so never leave it empty on a public host.
       LEGAL_CONTACT_EMAIL: ${LEGAL_CONTACT_EMAIL:-}
       SERVER_PORT: 8080
       TZ: ${TZ:-UTC}
@@ -61,9 +93,9 @@ services:
       SPRINGDOC_API_DOCS_ENABLED: "false"
       SPRINGDOC_SWAGGER_UI_ENABLED: "false"
     ports:
-      # SERVER_PORT is the port the hosting has opened for you. Behind a TLS proxy the
-      # port is published on the loopback only: SERVER_PORT=127.0.0.1:8080.
-      - "${SERVER_PORT:-8080}:8080"
+      # The public way in is Caddy; this mapping stays on the loopback, where it is handy
+      # for `curl` and for a smoke test from the host itself (USER_ACTION.md §13).
+      - "127.0.0.1:${APP_PORT:-8080}:8080"
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://localhost:8080/actuator/health | grep -q '\"status\":\"UP\"'"]
       interval: 10s
@@ -73,5 +105,26 @@ services:
     mem_limit: ${APP_MEM_LIMIT:-1500m}
     restart: unless-stopped
 
+  caddy:
+    image: caddy:2-alpine
+    depends_on:
+      - app
+    configs:
+      - source: caddyfile
+        target: /etc/caddy/Caddyfile
+    ports:
+      # 80 answers the ACME challenge and redirects to HTTPS; 443 serves the API.
+      - "80:80"
+      - "443:443"
+    volumes:
+      # Certificates live here and must survive redeploys: deleting this volume asks
+      # Let's Encrypt for the same names again, and the weekly limit is easy to hit.
+      - caddy_data:/data
+      - caddy_config:/config
+    mem_limit: ${CADDY_MEM_LIMIT:-128m}
+    restart: unless-stopped
+
 volumes:
   pgdata:
+  caddy_data:
+  caddy_config:

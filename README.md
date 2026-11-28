@@ -58,7 +58,7 @@ Gradle должен работать на JDK 21 или новее: компил
 ## Развёртывание
 
 Образ для прода собирает GitHub Actions (`.github/workflows/image.yml`): сначала прогон
-150 тестов, затем публикация в GHCR — `ghcr.io/tattletalestrangler/gomokubackend` с
+163 тестов, затем публикация в GHCR — `ghcr.io/tattletalestrangler/gomokubackend` с
 тегами `latest`, версией сервера из `build.gradle.kts` и `sha-<короткий хеш>`. Образ
 без зелёных тестов не публикуется.
 
@@ -67,16 +67,22 @@ Gradle должен работать на JDK 21 или новее: компил
 git clone https://github.com/TattletaleStrangler/GomokuBackend.git /opt/gomoku
 cd /opt/gomoku
 cp .env.example .env      # POSTGRES_PASSWORD, JWT_SECRET, ADMIN_NICKNAME,
-                          # LEGAL_CONTACT_EMAIL, SERVER_PORT — порт, открытый на хостинге
+                          # LEGAL_CONTACT_EMAIL, SITE_ADDRESS — домен с A-записью сюда
 docker compose -f docker-compose.prod.yml up -d
-curl http://127.0.0.1:8080/actuator/health
+curl https://<домен>/actuator/health        # сертификат Caddy выписывает сам
 ```
 
 `docker-compose.prod.yml` рассчитан на контейнерный хостинг (Portainer на
-dockerhosting.ru, Docker VPS и подобное): база наружу не публикуется, память
-ограничена (`APP_MEM_LIMIT`/`DB_MEM_LIMIT`), Swagger выключен, версия образа задаётся
-`IMAGE_TAG`. Пошаговая инструкция для Portainer — [`../USER_ACTION.md`](../USER_ACTION.md)
-§13, требования к серверу — [`../TZ_BACKEND.md`](../TZ_BACKEND.md) §14.
+dockerhosting.ru, Docker VPS и подобное): три сервиса — база, приложение и **Caddy**,
+который терминирует TLS и является единственным публичным входом (порты 80 и 443;
+сертификат Let's Encrypt выписывается и продлевается автоматически для `SITE_ADDRESS`).
+Само приложение публикуется только на localhost (`APP_PORT`), поэтому `X-Forwarded-For`
+из интернета подменить нельзя и лимиты по адресу работают честно. База наружу не
+публикуется, память ограничена (`APP_MEM_LIMIT`/`DB_MEM_LIMIT`/`CADDY_MEM_LIMIT`),
+Swagger выключен, версия образа задаётся `IMAGE_TAG`. Том `caddy_data` хранит
+сертификаты — удалять его нельзя. Пошаговая инструкция для Portainer —
+[`../USER_ACTION.md`](../USER_ACTION.md) §13, требования к серверу —
+[`../TZ_BACKEND.md`](../TZ_BACKEND.md) §14.
 
 ## Логи
 
