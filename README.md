@@ -4,7 +4,7 @@
 Техническое задание — [`../TZ_BACKEND.md`](../TZ_BACKEND.md), действия владельца —
 [`../USER_ACTION.md`](../USER_ACTION.md), состояние клиента — [`../Gomoku/README.md`](../Gomoku/README.md).
 
-## Что реализовано (MVP 0.14.0 по ТЗ)
+## Что реализовано (MVP 0.14.1 по ТЗ)
 
 | Блок | Что есть |
 |---|---|
@@ -84,13 +84,20 @@ dockerhosting.ru, Docker VPS и подобное): база наружу не п
 
 ```
 10:41:07.331 INFO  c.o.g.b.common.RequestLogFilter : GET /api/v1/games/lobby?rule=RENJU -> 200 (11 ms) user=ann requestId=-
-10:41:09.002 INFO  c.o.g.b.game.GameService       : quick match: ann (rating 1200) opened room K7M4QP for RENJU/BLITZ: nothing waiting matched
-10:41:12.480 INFO  c.o.g.b.game.GameService       : quick match: bob joined room K7M4QP, which waited 3 s
+10:41:09.002 INFO  c.o.g.b.game.GameService       : room: ann created K7M4QP for RENJU/BLITZ (by code, invisible to matchmaking)
+10:41:12.480 INFO  c.o.g.b.game.GameService       : room: bob joined room K7M4QP by code, the game is on
+10:41:20.104 INFO  c.o.g.b.game.GameService       : quick match: ann (rating 1200) opened room 4CP55N for RENJU/BLITZ: nothing waiting matched
+10:41:26.900 INFO  c.o.g.b.game.GameService       : quick match: bob joined room 4CP55N, which waited 6 s
 ```
 
 Зачем: до 0.14.0 неудачный поиск соперника не оставлял следов вообще. Эндпоинт не
 ошибается — он открывает комнату и ждёт, — а отказы игровых вызовов это 4xx, тогда как
 админка собирает только 5xx. Теперь видно, отправил ли телефон запрос и что вернулось.
+
+Комната по коду и комната подбора — разные вещи, и по логу это сразу видно: созданная
+кнопкой «Создать» комната приватная, подбор её не видит (в строке так и написано), а
+`quick match` работает только с публичными ранговыми комнатами. Два кода на двух
+телефонах при этом означают, что каждый открыл свою комнату.
 
 Что попадает в строку: метод, путь **с параметрами** (там живут фильтры лобби), статус,
 длительность, ник из токена (или `-`, если вызов отклонён до аутентификации) и `requestId`.

@@ -111,7 +111,7 @@ public class GameService {
             ColorChoice creatorColor,
             Visibility visibility) {
         Instant now = clock.instant();
-        lockUser(userId);
+        User creator = lockUser(userId);
         failIfPlaying(userId);
 
         // No choice means the creator takes black, the historical default; no
@@ -122,6 +122,12 @@ public class GameService {
                 nextCode(), rule, timeControl, userId, color, listed, false, now);
         games.save(game);
         events.publishEvent(new GameChanged(game.getId(), GameEventType.GAME_STATE));
+        // The by-code counterpart of the quick-match line. Without it a created room
+        // shows up in the log only as a bare POST /api/v1/games, with no code, no
+        // settings and no hint that quick match will never see this room.
+        log.info("room: {} created {} for {}/{}{}",
+                creator.getNickname(), game.getCode(), rule, timeControl,
+                listed == Visibility.PUBLIC ? " (public)" : " (by code, invisible to matchmaking)");
         return snapshot(game, userId, List.of());
     }
 
@@ -316,11 +322,13 @@ public class GameService {
             throw new ApiException(ApiError.SELF_JOIN, "You cannot join your own room");
         }
 
-        lockUser(userId);
+        User joiner = lockUser(userId);
         failIfPlaying(userId);
 
         game.join(userId, joinerColor, now);
         events.publishEvent(new GameChanged(game.getId(), GameEventType.OPPONENT_JOINED));
+        log.info("room: {} joined room {} by code, the game is on",
+                joiner.getNickname(), game.getCode());
         return snapshot(game, userId, List.of());
     }
 
