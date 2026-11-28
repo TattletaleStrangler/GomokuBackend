@@ -17,5 +17,9 @@ public enum GameEventType {
     /** A draw was offered. */
     DRAW_OFFERED,
     /** The offer was answered: accepted or refused. */
-    DRAW_DECIDED
+    DRAW_DECIDED,
+    /** A rematch of a finished game was offered. */
+    REMATCH_OFFERED,
+    /** The offer was answered: accepted, refused, withdrawn or timed out. */
+    REMATCH_DECIDED
 }

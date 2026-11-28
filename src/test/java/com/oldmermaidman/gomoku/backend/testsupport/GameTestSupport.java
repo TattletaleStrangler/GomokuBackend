@@ -168,9 +168,23 @@ public abstract class GameTestSupport extends ApiTestSupport {
         return action(player, gameId, "undo-request");
     }
 
-    /** Offers or accepts a rematch of a finished game. */
+    /**
+     * Offers a rematch of a finished game; when the opponent's offer already waits,
+     * pressing the same button is the consent to it.
+     */
     protected Response rematch(Player player, String gameId) throws Exception {
         return action(player, gameId, "rematch");
+    }
+
+    /** The opponent's answer to a rematch offer. */
+    protected Response rematchDecision(Player player, String gameId, boolean accept) throws Exception {
+        return post("/api/v1/games/" + gameId + "/rematch-decision",
+                "{\"accept\":" + accept + "}", player.token());
+    }
+
+    /** Takes the caller's own rematch offer back. */
+    protected Response rematchCancel(Player player, String gameId) throws Exception {
+        return action(player, gameId, "rematch-cancel");
     }
 
     /** Stops being paired with the opponent of this game. */

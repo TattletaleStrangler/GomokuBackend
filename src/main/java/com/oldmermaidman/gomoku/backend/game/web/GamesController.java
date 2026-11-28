@@ -12,6 +12,7 @@ import com.oldmermaidman.gomoku.backend.game.dto.JoinGameRequest;
 import com.oldmermaidman.gomoku.backend.game.dto.LobbyGameView;
 import com.oldmermaidman.gomoku.backend.game.dto.MoveRequest;
 import com.oldmermaidman.gomoku.backend.game.dto.QuickGameRequest;
+import com.oldmermaidman.gomoku.backend.game.dto.RematchDecisionRequest;
 import com.oldmermaidman.gomoku.backend.game.dto.UndoDecisionRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -115,12 +116,29 @@ public class GamesController {
         return games.resign(user.id(), id);
     }
 
-    /** Offers or accepts a rematch of a finished game (FEATURES.md). */
+    /** Offers a rematch of a finished game; the opponent's own offer counts as consent. */
     @PostMapping("/{id}/rematch")
     public GameSnapshot rematch(
             @AuthenticationPrincipal AuthenticatedUser user,
             @PathVariable UUID id) {
         return games.rematch(user.id(), id);
+    }
+
+    /** The opponent's answer to a rematch offer. */
+    @PostMapping("/{id}/rematch-decision")
+    public GameSnapshot decideRematch(
+            @AuthenticationPrincipal AuthenticatedUser user,
+            @PathVariable UUID id,
+            @Valid @RequestBody RematchDecisionRequest request) {
+        return games.decideRematch(user.id(), id, request.accept());
+    }
+
+    /** Takes the caller's own rematch offer back; the attempt is not spent. */
+    @PostMapping("/{id}/rematch-cancel")
+    public GameSnapshot cancelRematch(
+            @AuthenticationPrincipal AuthenticatedUser user,
+            @PathVariable UUID id) {
+        return games.cancelRematch(user.id(), id);
     }
 
     /** Asks the opponent to take the last move back (FEATURES.md, online undo). */

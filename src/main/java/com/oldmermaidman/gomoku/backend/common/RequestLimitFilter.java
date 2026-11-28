@@ -45,7 +45,8 @@ public class RequestLimitFilter extends OncePerRequestFilter {
     /** The game calls a player may make by hand, and nothing else, are limited. */
     private static final Set<String> GAME_ACTIONS = Set.of(
             "resign", "leave", "undo-request", "undo-decision",
-            "draw-offer", "draw-decision", "block", "report");
+            "draw-offer", "draw-decision", "rematch", "rematch-decision", "rematch-cancel",
+            "block", "report");
 
     private final RateLimiter limiter;
     private final ErrorWriter errorWriter;

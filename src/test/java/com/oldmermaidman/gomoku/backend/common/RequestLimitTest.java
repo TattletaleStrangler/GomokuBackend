@@ -73,6 +73,23 @@ class RequestLimitTest extends GameTestSupport {
     }
 
     @Test
+    void rematchCallsAreLimitedPerPlayer() throws Exception {
+        Player alice = newPlayer();
+        Player bob = newPlayer();
+        String gameId = openGame(alice, bob, "UNTIMED");
+        action(alice, gameId, "resign");
+
+        // The offer stays pending, so every call reaches the game (200) and is counted.
+        for (int i = 0; i < 10; i++) {
+            assertThat(rematch(alice, gameId).status()).isNotEqualTo(429);
+        }
+
+        Response refused = rematch(alice, gameId);
+        assertThat(refused.status()).isEqualTo(429);
+        assertThat(refused.text("$.code")).isEqualTo("RATE_LIMITED");
+    }
+
+    @Test
     void crashReportsAreLimitedPerAddress() throws Exception {
         String body = "{\"stacktrace\":\"java.lang.RuntimeException: x\"}";
 

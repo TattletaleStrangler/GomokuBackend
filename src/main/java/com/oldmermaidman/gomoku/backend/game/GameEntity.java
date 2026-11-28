@@ -149,6 +149,20 @@ public class GameEntity {
     @Column(name = "rematch_game_id")
     private UUID rematchGameId;
 
+    /** Who offered a rematch; null when no offer is pending. */
+    @Column(name = "rematch_requested_by")
+    private UUID rematchRequestedBy;
+
+    /** The moment the opponent's answer to the rematch offer stops counting. */
+    @Column(name = "rematch_deadline")
+    private Instant rematchDeadline;
+
+    @Column(name = "rematch_count_black", nullable = false)
+    private int rematchCountBlack;
+
+    @Column(name = "rematch_count_white", nullable = false)
+    private int rematchCountWhite;
+
     /** Who offered a draw; null when no offer is pending. */
     @Column(name = "draw_requested_by")
     private UUID drawRequestedBy;
@@ -498,6 +512,42 @@ public class GameEntity {
         this.rematchGameId = rematchId;
     }
 
+    // ---- rematch offers ---------------------------------------------------
+
+    /**
+     * Registers a rematch offer. Unlike a draw, the attempt is not spent here: only a
+     * refusal or a timeout costs one, so withdrawing the offer stays free.
+     */
+    public void requestRematch(UUID requester, Instant deadline) {
+        this.rematchRequestedBy = requester;
+        this.rematchDeadline = deadline;
+    }
+
+    public void clearRematchRequest() {
+        this.rematchRequestedBy = null;
+        this.rematchDeadline = null;
+    }
+
+    public boolean hasPendingRematch() {
+        return rematchRequestedBy != null;
+    }
+
+    /** One offer the player made was refused, or nobody answered it in time. */
+    public void spendRematchAttempt(UUID player) {
+        if (player == null) {
+            return;
+        }
+        if (player.equals(blackUserId)) {
+            rematchCountBlack++;
+        } else {
+            rematchCountWhite++;
+        }
+    }
+
+    public int rematchUsedBy(Stone player) {
+        return player == Stone.BLACK ? rematchCountBlack : rematchCountWhite;
+    }
+
     public GameStatus getStatus() {
         return status;
     }
@@ -552,6 +602,14 @@ public class GameEntity {
 
     public Instant getDrawDeadline() {
         return drawDeadline;
+    }
+
+    public UUID getRematchRequestedBy() {
+        return rematchRequestedBy;
+    }
+
+    public Instant getRematchDeadline() {
+        return rematchDeadline;
     }
 
     public Integer getUndoPly() {

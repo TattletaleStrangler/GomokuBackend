@@ -1,5 +1,7 @@
 package com.oldmermaidman.gomoku.backend.game.dto;
 
+import com.oldmermaidman.gomoku.backend.game.domain.Stone;
+
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -44,6 +46,15 @@ public record GameSnapshot(
          * see it; the room's own snapshot says whether they are in it already.
          */
         UUID rematchGameId,
+        /**
+         * Who offered the pending rematch, as a colour; null when no offer is pending.
+         * Both players read it: the opponent answers it, the offerer waits for it.
+         */
+        Stone rematchRequestedBy,
+        /** Until when the opponent must answer the rematch offer; null when none waits. */
+        Instant rematchDeadline,
+        /** How many rematch offers the viewer still has in this game. */
+        int rematchRemaining,
         /** How many draw offers the viewer still has in this game. */
         int drawRemaining,
         /** The pending draw offer, or null when none is pending. */

@@ -6,8 +6,8 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 import java.time.Duration;
 
 /**
- * Rules of the undo request (FEATURES.md, "Отмена хода в онлайн-партии") and of the
- * public rooms quick match uses.
+ * Rules of the undo request (FEATURES.md, "Отмена хода в онлайн-партии"), of the draw
+ * offer and of the rematch, plus the public rooms quick match uses.
  *
  * <p>{@code window} is how long after a move it may still be taken back,
  * {@code decisionTimeout} how long the opponent has to answer, {@code limit} how many
@@ -15,7 +15,7 @@ import java.time.Duration;
  * joined stays in the lobby.
  */
 @ConfigurationProperties(prefix = "app.game")
-public record GameProperties(Undo undo, Matchmaking matchmaking, Draw draw) {
+public record GameProperties(Undo undo, Matchmaking matchmaking, Draw draw, Rematch rematch) {
 
     public record Undo(Duration window, Duration decisionTimeout, int limit) {
     }
@@ -33,5 +33,13 @@ public record GameProperties(Undo undo, Matchmaking matchmaking, Draw draw) {
      * longer: agreeing to a draw is a decision, not a misclick to correct.
      */
     public record Draw(Duration decisionTimeout, int limit) {
+    }
+
+    /**
+     * A rematch is offered after the game is over and waits as long as a draw does.
+     * A refusal or a timeout costs the offerer one of {@code limit} attempts; a
+     * withdrawal costs none, because taking a proposal back is not pestering.
+     */
+    public record Rematch(Duration decisionTimeout, int limit) {
     }
 }

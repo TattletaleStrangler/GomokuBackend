@@ -462,11 +462,16 @@ public class GameService {
     /**
      * Offers a rematch of a finished game (FEATURES.md).
      *
-     * <p>The first caller opens a private room with the same rule and clock but with
-     * the colours swapped — they take the colour they did not play — and the finished
-     * game starts pointing at it, so the opponent is offered the same room. The second
-     * caller joins it and the game starts. Calling again while the room waits simply
-     * returns it, so a player who came back to the old screen does not open a second.
+     * <p>A rematch is a proposal, not a commitment: the caller opens a private room
+     * with the same rule and clock but with the colours swapped — they take the colour
+     * they did not play — and the finished game remembers who offered it and until
+     * when. The opponent answers with {@code rematch-decision}, and pressing the same
+     * button on the finished screen counts as that answer.
+     *
+     * <p>Calling again while one's own offer waits is idempotent: the offerer gets the
+     * finished game back, with no second room and no second attempt. A refusal or a
+     * timeout costs the offerer one of {@code app.game.rematch.limit} attempts, so an
+     * offer cannot be used to pester the opponent.
      *
      * <p>The rematch keeps {@code ranked} of the original, so two players who met by
      * quick match play another rated game — but privately, so nobody else joins.
@@ -481,33 +486,26 @@ public class GameService {
                     ApiError.REMATCH_NOT_ALLOWED, "Only a finished game can be rematched");
         }
 
-        if (game.getRematchGameId() != null) {
-            GameEntity offered = games.findById(game.getRematchGameId()).orElse(null);
-            if (offered != null && offered.getStatus() == GameStatus.WAITING) {
-                if (offered.getBlackUserId().equals(userId)) {
-                    // The offerer came back: show the room they are already waiting in.
-                    return snapshot(offered, userId, List.of());
-                }
-                lockUser(userId);
-                failIfPlaying(userId);
-                offered.join(userId, null, now);
-                events.publishEvent(new GameChanged(offered.getId(), GameEventType.OPPONENT_JOINED));
-                return snapshot(offered, userId, movesOf(offered.getId()));
+        if (game.hasPendingRematch()) {
+            if (game.getRematchRequestedBy().equals(userId)) {
+                // The offerer came back to the old screen: the offer already stands.
+                return snapshot(game, userId, movesOf(gameId));
             }
-            if (offered != null && offered.getStatus() == GameStatus.ACTIVE) {
-                assertParticipant(offered, userId);
-                return snapshot(offered, userId, movesOf(offered.getId()));
-            }
-            // The earlier offer is gone (abandoned or already over): open a fresh one.
+            // The opponent pressed the same button: that is their consent.
+            return acceptRematch(game, userId, now);
+        }
+
+        Stone me = game.colourOf(userId);
+        if (game.rematchUsedBy(me) >= properties.rematch().limit()) {
+            throw new ApiException(ApiError.REMATCH_LIMIT_REACHED, "No rematch offers left");
         }
 
         lockUser(userId);
         failIfPlaying(userId);
 
-        Stone mine = game.colourOf(userId);
         // Colours swap: the offerer takes the colour they did not play.
-        ColorChoice myColour = mine == Stone.BLACK ? ColorChoice.WHITE : ColorChoice.BLACK;
-        GameEntity rematch = GameEntity.waitingRoom(
+        ColorChoice myColour = me == Stone.BLACK ? ColorChoice.WHITE : ColorChoice.BLACK;
+        GameEntity room = GameEntity.waitingRoom(
                 nextCode(),
                 game.getRule(),
                 game.getTimeControl(),
@@ -516,11 +514,138 @@ public class GameService {
                 Visibility.PRIVATE,
                 game.isRanked(),
                 now);
-        games.save(rematch);
-        game.offerRematch(rematch.getId());
+        games.save(room);
+        game.offerRematch(room.getId());
+        game.requestRematch(userId, now.plus(properties.rematch().decisionTimeout()));
         // Tell the opponent about the offer: their finished screen shows it.
-        events.publishEvent(new GameChanged(gameId, GameEventType.GAME_STATE));
-        return snapshot(rematch, userId, List.of());
+        events.publishEvent(new GameChanged(gameId, GameEventType.REMATCH_OFFERED));
+        return snapshot(game, userId, movesOf(gameId));
+    }
+
+    /**
+     * The opponent answers a rematch offer. As with a draw, a late answer counts as a
+     * refusal: the deadline belongs to the server, and the same rule closes an offer
+     * nobody answered at all.
+     */
+    @Transactional
+    public GameSnapshot decideRematch(UUID userId, UUID gameId, boolean accept) {
+        Instant now = clock.instant();
+        GameEntity game = load(gameId);
+        assertParticipant(game, userId);
+
+        if (!game.hasPendingRematch()) {
+            throw new ApiException(ApiError.REMATCH_NOT_REQUESTED, "There is no rematch offer");
+        }
+        if (game.getRematchRequestedBy().equals(userId)) {
+            throw new ApiException(ApiError.REMATCH_NOT_REQUESTED, "The opponent decides, not the offerer");
+        }
+
+        if (!accept) {
+            return refuseRematch(game, userId, now);
+        }
+        return acceptRematch(game, userId, now);
+    }
+
+    /**
+     * Takes the caller's own offer back. Unlike a refusal this is not pestering, so no
+     * attempt is spent; the room the offer had opened is closed all the same.
+     */
+    @Transactional
+    public GameSnapshot cancelRematch(UUID userId, UUID gameId) {
+        Instant now = clock.instant();
+        GameEntity game = load(gameId);
+        assertParticipant(game, userId);
+
+        if (!game.hasPendingRematch() || !game.getRematchRequestedBy().equals(userId)) {
+            throw new ApiException(
+                    ApiError.REMATCH_NOT_REQUESTED, "There is no rematch offer of yours");
+        }
+
+        game.clearRematchRequest();
+        abandonRematchRoom(game, now);
+        events.publishEvent(new GameChanged(gameId, GameEventType.REMATCH_DECIDED));
+        return snapshot(game, userId, movesOf(gameId));
+    }
+
+    /**
+     * Joins the answering player into the room the offer opened; the waiting offerer is
+     * moved to the new game by {@code OPPONENT_JOINED}, exactly as a room joined by code
+     * moves its creator.
+     */
+    private GameSnapshot acceptRematch(GameEntity game, UUID userId, Instant now) {
+        GameEntity room = offeredRoom(game);
+        Instant deadline = game.getRematchDeadline();
+        if (room == null || deadline == null || !now.isBefore(deadline)) {
+            // The room is gone (its offerer left it) or the answer came too late: both
+            // mean "no", so the offerer spends an attempt instead of getting the game.
+            return refuseRematch(game, userId, now);
+        }
+
+        game.clearRematchRequest();
+        lockUser(userId);
+        failIfPlaying(userId);
+        room.join(userId, null, now);
+        // The finished screen of both players has to learn that the offer was answered;
+        // the room then tells the waiting offerer that their opponent arrived.
+        events.publishEvent(new GameChanged(game.getId(), GameEventType.REMATCH_DECIDED));
+        events.publishEvent(new GameChanged(room.getId(), GameEventType.OPPONENT_JOINED));
+        return snapshot(room, userId, movesOf(room.getId()));
+    }
+
+    /** Refuses a pending offer: the offerer spends an attempt and the room is abandoned. */
+    private GameSnapshot refuseRematch(GameEntity game, UUID userId, Instant now) {
+        refusePendingRematch(game, now);
+        events.publishEvent(new GameChanged(game.getId(), GameEventType.REMATCH_DECIDED));
+        return snapshot(game, userId, movesOf(game.getId()));
+    }
+
+    /**
+     * Closes rematch offers nobody answered, so an offer cannot outlive its deadline
+     * even if the opponent has gone offline.
+     *
+     * @return how many offers were refused by this call
+     */
+    @Transactional
+    public int expireRematchRequests() {
+        Instant now = clock.instant();
+        int expired = 0;
+        for (GameEntity game : games.findByStatus(GameStatus.FINISHED)) {
+            if (!game.hasPendingRematch() || now.isBefore(game.getRematchDeadline())) {
+                continue;
+            }
+            refusePendingRematch(game, now);
+            events.publishEvent(new GameChanged(game.getId(), GameEventType.REMATCH_DECIDED));
+            expired++;
+        }
+        return expired;
+    }
+
+    /** Spends the offerer's attempt and closes both the offer and the room it opened. */
+    private void refusePendingRematch(GameEntity game, Instant now) {
+        game.spendRematchAttempt(game.getRematchRequestedBy());
+        game.clearRematchRequest();
+        abandonRematchRoom(game, now);
+    }
+
+    /** The room a pending offer points at, or null when it is missing or no longer waits. */
+    private GameEntity offeredRoom(GameEntity game) {
+        if (game.getRematchGameId() == null) {
+            return null;
+        }
+        return games.findById(game.getRematchGameId())
+                .filter(room -> room.getStatus() == GameStatus.WAITING)
+                .orElse(null);
+    }
+
+    /** Closes the room an offer opened, so nobody can join it any more. */
+    private void abandonRematchRoom(GameEntity game, Instant now) {
+        UUID roomId = game.getRematchGameId();
+        if (roomId == null) {
+            return;
+        }
+        games.findById(roomId)
+                .filter(room -> room.getStatus() == GameStatus.WAITING)
+                .ifPresent(room -> room.abandon(now));
     }
 
     // ---- undo requests ----------------------------------------------------
@@ -941,6 +1066,9 @@ public class GameService {
                 undoView(game, viewer),
                 ghostView(game, viewer),
                 game.getRematchGameId(),
+                rematchOfferedBy(game),
+                game.getRematchDeadline(),
+                rematchRemainingOf(game, viewer),
                 drawRemainingOf(game, viewer),
                 drawView(game));
     }
@@ -959,6 +1087,22 @@ public class GameService {
             return 0;
         }
         return Math.max(0, properties.draw().limit() - game.drawsUsedBy(viewer));
+    }
+
+    /** What the "Сыграть ещё" button shows: the viewer's offers left in this game. */
+    private int rematchRemainingOf(GameEntity game, Stone viewer) {
+        if (viewer == null) {
+            return 0;
+        }
+        return Math.max(0, properties.rematch().limit() - game.rematchUsedBy(viewer));
+    }
+
+    /** Who offered the pending rematch, as a colour; null when none is pending. */
+    private static Stone rematchOfferedBy(GameEntity game) {
+        if (!game.hasPendingRematch()) {
+            return null;
+        }
+        return game.colourOf(game.getRematchRequestedBy());
     }
 
     /** The pending draw offer, if any. */
