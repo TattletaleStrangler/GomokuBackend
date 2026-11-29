@@ -24,7 +24,7 @@ class GameApiTest extends GameTestSupport {
 
         assertThat(created.status()).isEqualTo(201);
         String code = created.text("$.code");
-        assertThat(code).hasSize(6);
+        assertThat(code).matches("\\d{4}");
         assertThat(created.text("$.status")).isEqualTo("WAITING");
         assertThat(created.text("$.you")).isEqualTo("BLACK");
         assertThat(created.has("$.turn")).isFalse();
@@ -56,10 +56,18 @@ class GameApiTest extends GameTestSupport {
 
     @Test
     void anUnknownCodeIsReportedAsSuch() throws Exception {
-        Response joined = joinGame(newPlayer(), "AAAAAA");
+        Response joined = joinGame(newPlayer(), unusedCode());
 
         assertThat(joined.status()).isEqualTo(404);
         assertThat(joined.text("$.code")).isEqualTo("ROOM_NOT_FOUND");
+    }
+
+    @Test
+    void aCodeIsFourDigitsAndNothingElse() throws Exception {
+        Response typed = joinGame(newPlayer(), "ABC123");
+
+        assertThat(typed.status()).isEqualTo(400);
+        assertThat(typed.text("$.code")).isEqualTo("VALIDATION_FAILED");
     }
 
     @Test

@@ -39,7 +39,7 @@ class GameMatchmakingTest extends GameTestSupport {
 
         assertThat(matched.status()).isEqualTo(200);
         assertThat(matched.text("$.status")).isEqualTo("WAITING");
-        assertThat(matched.text("$.code")).hasSize(6);
+        assertThat(matched.text("$.code")).matches("\\d{4}");
 
         Response lobby = lobby(guest);
         assertThat(lobby.status()).isEqualTo(200);

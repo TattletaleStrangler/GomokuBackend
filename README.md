@@ -4,7 +4,7 @@
 Техническое задание — [`../TZ_BACKEND.md`](../TZ_BACKEND.md), действия владельца —
 [`../USER_ACTION.md`](../USER_ACTION.md), состояние клиента — [`../Gomoku/README.md`](../Gomoku/README.md).
 
-## Что реализовано (MVP 0.15.0 по ТЗ)
+## Что реализовано (MVP 0.17.0 по ТЗ)
 
 | Блок | Что есть |
 |---|---|
@@ -13,7 +13,7 @@
 | Защита | rate limit на `/auth/*` (на адрес и на никнейм), единый формат ошибок с кодами, фиктивный хеш против перебора по времени |
 | Аккаунт | удаление из приложения с обезличиванием (партии соперника остаются) |
 | Правила | гомоку и рендзю на Java: overline, 4-4, 3-3, приоритет пятёрки, ничья — те же золотые кейсы, что у клиента |
-| Комнаты | создание с правилом, контролем времени (30+30 / 15+10 / 3+2 / без часов) и цветом создателя (`BLACK`/`WHITE`/`ANY`), вход по 6-символьному коду; при `ANY` цвет выбирает вошедший |
+| Комнаты | создание с правилом, контролем времени (30+30 / 15+10 / 3+2 / без часов) и цветом создателя (`BLACK`/`WHITE`/`ANY`), вход по коду — четырём цифрам (0.17.0: так код проще передать; другое — `VALIDATION_FAILED`); при `ANY` цвет выбирает вошедший |
 | Матчмейкинг | публичные комнаты (`visibility=PUBLIC`), список открытых игр (`GET /games/lobby`), автоподбор по правилу и контролю (`POST /games/quick`) под advisory-lock, TTL публичной комнаты 15 минут |
 | Рейтинг | Elo быстрых игр: K=32, старт 1200, дельта и текущий рейтинг в снимке; полоса подбора начинается с ±200 и расширяется на +50 каждые 5 с ожидания до ±600; комнаты по коду рейтинг не трогают (`V5__rating.sql`) |
 | История | `GET /games/history` — завершённые партии игрока, новые первыми, с соперником, результатом и дельтой рейтинга; ходы для повтора отдаёт обычный `GET /games/{id}` |
@@ -31,7 +31,7 @@
 | Отмена хода | запрос в первые 2 с после своего хода, решение соперника за 3 с, лимит 3, заморозка часов отвечающего, призрак снятого камня (`V2__undo.sql`) |
 | Реальное время | `/ws/game`: аутентификация в рукопожатии, `GAME_STATE` при подключении, `MOVE_APPLIED`, `GAME_FINISHED`, `OPPONENT_JOINED`, `UNDO_REQUESTED`/`UNDO_DECIDED`/`UNDO_APPLIED` |
 | Переподключение | любой снимок (`GET /games/{id}` или событие сокета) содержит всё состояние и `serverTime` |
-| Тесты | 150 тестов: правила, часы, rate limit, аккаунты, партии, отмена хода, выбор цвета, матчмейкинг, Elo, история, сокет — всё на настоящем PostgreSQL через Testcontainers |
+| Тесты | 170 тестов: правила, часы, rate limit, аккаунты, партии, отмена хода, выбор цвета, матчмейкинг, Elo, история, сокет — всё на настоящем PostgreSQL через Testcontainers |
 
 ## Запуск
 
@@ -58,7 +58,7 @@ Gradle должен работать на JDK 21 или новее: компил
 ## Развёртывание
 
 Образ для прода собирает GitHub Actions (`.github/workflows/image.yml`): сначала прогон
-163 тестов, затем публикация в GHCR — `ghcr.io/tattletalestrangler/gomokubackend` с
+170 тестов, затем публикация в GHCR — `ghcr.io/tattletalestrangler/gomokubackend` с
 тегами `latest`, версией сервера из `build.gradle.kts` и `sha-<короткий хеш>`. Образ
 без зелёных тестов не публикуется.
 
@@ -90,10 +90,10 @@ Swagger выключен, версия образа задаётся `IMAGE_TAG`
 
 ```
 10:41:07.331 INFO  c.o.g.b.common.RequestLogFilter : GET /api/v1/games/lobby?rule=RENJU -> 200 (11 ms) user=ann requestId=-
-10:41:09.002 INFO  c.o.g.b.game.GameService       : room: ann created K7M4QP for RENJU/BLITZ (by code, invisible to matchmaking)
-10:41:12.480 INFO  c.o.g.b.game.GameService       : room: bob joined room K7M4QP by code, the game is on
-10:41:20.104 INFO  c.o.g.b.game.GameService       : quick match: ann (rating 1200) opened room 4CP55N for RENJU/BLITZ: nothing waiting matched
-10:41:26.900 INFO  c.o.g.b.game.GameService       : quick match: bob joined room 4CP55N, which waited 6 s
+10:41:09.002 INFO  c.o.g.b.game.GameService       : room: ann created 4821 for RENJU/BLITZ (by code, invisible to matchmaking)
+10:41:12.480 INFO  c.o.g.b.game.GameService       : room: bob joined room 4821 by code, the game is on
+10:41:20.104 INFO  c.o.g.b.game.GameService       : quick match: ann (rating 1200) opened room 0317 for RENJU/BLITZ: nothing waiting matched
+10:41:26.900 INFO  c.o.g.b.game.GameService       : quick match: bob joined room 0317, which waited 6 s
 ```
 
 Зачем: до 0.14.0 неудачный поиск соперника не оставлял следов вообще. Эндпоинт не
@@ -117,7 +117,7 @@ docker compose -f docker-compose.prod.yml logs -f app          # SSH
 docker compose -f docker-compose.prod.yml logs app | Select-String "quick match"
 ```
 
-Выключить: `app.log.requests=false` (тесты выключают его сами, иначе 150 тестов
+Выключить: `app.log.requests=false` (тесты выключают его сами, иначе 170 тестов
 заваливают консоль строками).
 
 Что смотреть при жалобе «не находит соперника»: строки `quick match:` с обоих устройств.

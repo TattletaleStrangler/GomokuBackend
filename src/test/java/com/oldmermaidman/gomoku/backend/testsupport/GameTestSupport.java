@@ -1,6 +1,8 @@
 package com.oldmermaidman.gomoku.backend.testsupport;
 
+import com.oldmermaidman.gomoku.backend.game.GameRepository;
 import com.oldmermaidman.gomoku.backend.game.GameService;
+import com.oldmermaidman.gomoku.backend.game.domain.GameStatus;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
@@ -13,6 +15,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -70,7 +73,27 @@ public abstract class GameTestSupport extends ApiTestSupport {
     protected GameService games;
 
     @Autowired
+    protected GameRepository gameRepository;
+
+    @Autowired
     private MutableClock clock;
+
+    /**
+     * A four-digit code that no game in this database has ever used, so a join by it
+     * answers ROOM_NOT_FOUND. Codes are handed out at random from ten thousand values
+     * and a finished game keeps its own, so a fixed literal like "9999" could collide.
+     */
+    protected String unusedCode() {
+        List<GameStatus> any = List.of(
+                GameStatus.WAITING, GameStatus.ACTIVE, GameStatus.FINISHED, GameStatus.ABANDONED);
+        for (int i = 0; i < 10_000; i++) {
+            String candidate = String.format("%04d", i);
+            if (!gameRepository.existsByCodeAndStatusIn(candidate, any)) {
+                return candidate;
+            }
+        }
+        throw new IllegalStateException("every four-digit room code is already used");
+    }
 
     protected void advanceClock(Duration duration) {
         clock.advance(duration);

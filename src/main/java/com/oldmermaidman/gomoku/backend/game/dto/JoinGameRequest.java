@@ -14,7 +14,7 @@ import jakarta.validation.constraints.Pattern;
 public record JoinGameRequest(
 
         @NotBlank
-        @Pattern(regexp = "[A-Za-z0-9]{6}", message = "six letters or digits")
+        @Pattern(regexp = "[0-9]{4}", message = "four digits")
         String code,
 
         ColorChoice color) {

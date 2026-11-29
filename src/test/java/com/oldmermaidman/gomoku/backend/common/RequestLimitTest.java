@@ -2,7 +2,6 @@ package com.oldmermaidman.gomoku.backend.common;
 
 import com.oldmermaidman.gomoku.backend.auth.AuthRateLimitFilter;
 import com.oldmermaidman.gomoku.backend.config.RateLimitProperties;
-import com.oldmermaidman.gomoku.backend.game.GameRepository;
 import com.oldmermaidman.gomoku.backend.game.domain.GameStatus;
 import com.oldmermaidman.gomoku.backend.game.domain.Visibility;
 import com.oldmermaidman.gomoku.backend.testsupport.GameTestSupport;
@@ -30,9 +29,6 @@ class RequestLimitTest extends GameTestSupport {
     @Autowired
     private UserRepository users;
 
-    @Autowired
-    private GameRepository gameRepository;
-
     @BeforeEach
     void cleanPublicRooms() {
         gameRepository.deleteAll(gameRepository.findByStatus(GameStatus.WAITING).stream()
@@ -49,11 +45,12 @@ class RequestLimitTest extends GameTestSupport {
         createGame(alice, "FREESTYLE", "UNTIMED");
 
         // A code that does not exist is refused by the game (404) but still counted.
+        String unknown = unusedCode();
         for (int i = 0; i < 10; i++) {
-            assertThat(joinGame(bob, "AAAAAA").status()).isNotEqualTo(429);
+            assertThat(joinGame(bob, unknown).status()).isNotEqualTo(429);
         }
 
-        Response refused = joinGame(bob, "AAAAAA");
+        Response refused = joinGame(bob, unknown);
         assertThat(refused.status()).isEqualTo(429);
         assertThat(refused.text("$.code")).isEqualTo("RATE_LIMITED");
     }

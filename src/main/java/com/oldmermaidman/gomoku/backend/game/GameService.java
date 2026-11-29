@@ -57,9 +57,14 @@ public class GameService {
 
     private static final Logger log = LoggerFactory.getLogger(GameService.class);
 
-    /** No {@code O/0/I/1}: a code is read out loud and typed by hand. */
-    private static final String CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-    private static final int CODE_LENGTH = 6;
+    /**
+     * Four digits: the whole code fits in one short message and is easy to say, send and
+     * type by hand. Ten thousand combinations look guessable, but joining is limited per
+     * player ({@code RequestLimitFilter}), so a search takes longer than any waiting room
+     * does; only open codes have to differ, and a collision is retried.
+     */
+    private static final String CODE_ALPHABET = "0123456789";
+    private static final int CODE_LENGTH = 4;
     private static final int CODE_ATTEMPTS = 20;
 
     private static final List<GameStatus> OPEN = List.of(GameStatus.WAITING, GameStatus.ACTIVE);
