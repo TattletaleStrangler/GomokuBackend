@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{admin/fragments :: head('Коды подтверждения')}"></head>
+<body>
+<nav th:replace="~{admin/fragments :: nav}"></nav>
+<main>
+    <h1>Коды подтверждения</h1>
+    <p class="muted">
+        Шестизначные коды для сохранения email и сброса пароля, которые действуют прямо
+        сейчас. Обычно игрок получает их письмом; когда SMTP не настроен (или письмо не
+        ушло), тот же код продублирован в лог сервера — и показан здесь. Строка исчезает
+        сама: через 10 минут или после пяти неверных вводов.
+    </p>
+    <table>
+        <tr>
+            <th>Игрок</th><th>Зачем</th><th>Адрес</th><th>Код</th><th>Попытки</th><th>Действует до</th>
+        </tr>
+        <tr th:each="row : ${codes}">
+            <td th:text="${row.nickname}">ann</td>
+            <td th:text="${row.purpose}">RESET</td>
+            <td th:text="${row.email}">a@b.c</td>
+            <td class="moves" th:text="${row.code}">123456</td>
+            <td th:text="${row.attempts}">0</td>
+            <td th:text="${#temporals.format(row.expiresAt, 'dd.MM HH:mm:ss')}">01.01 00:00:00</td>
+        </tr>
+    </table>
+    <p class="muted" th:if="${codes.isEmpty()}">Живых кодов нет.</p>
+</main>
+</body>
+</html>

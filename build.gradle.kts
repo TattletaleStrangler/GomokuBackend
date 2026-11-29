@@ -4,7 +4,7 @@ plugins {
 }
 
 group = "com.oldmermaidman.gomoku"
-version = "0.17.0"
+version = "0.18.0"
 
 repositories {
     mavenCentral()
@@ -31,6 +31,10 @@ dependencies {
     // The admin panel (FEATURES.md, B4) is server-rendered: one deployment, no CORS, no
     // separate front end to keep alive.
     implementation("org.springframework.boot:spring-boot-starter-thymeleaf")
+
+    // The code letters of the password reset (FEATURES.md, B2). The relay itself is
+    // optional: without spring.mail.host the code goes to the log and to /admin/codes.
+    implementation("org.springframework.boot:spring-boot-starter-mail")
 
     // Schema is owned by Flyway. Since Spring Boot 4 the auto-configuration lives in
     // its own module — `flyway-core` alone would be on the classpath but never run —

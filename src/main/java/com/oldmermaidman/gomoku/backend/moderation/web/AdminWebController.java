@@ -1,7 +1,10 @@
 package com.oldmermaidman.gomoku.backend.moderation.web;
 
+import com.oldmermaidman.gomoku.backend.auth.VerificationCode;
+import com.oldmermaidman.gomoku.backend.auth.VerificationCodeRepository;
 import com.oldmermaidman.gomoku.backend.game.MoveEntity;
 import com.oldmermaidman.gomoku.backend.moderation.ActionKind;
+import com.oldmermaidman.gomoku.backend.user.UserRepository;
 import com.oldmermaidman.gomoku.backend.moderation.AdminService;
 import com.oldmermaidman.gomoku.backend.moderation.ReportStatus;
 import com.oldmermaidman.gomoku.backend.telemetry.TelemetryService;
@@ -16,7 +19,9 @@ import org.springframework.web.bind.annotation.RequestParam;
 import java.security.Principal;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -32,10 +37,22 @@ public class AdminWebController {
 
     private final AdminService admin;
     private final TelemetryService telemetry;
+    private final VerificationCodeRepository codes;
+    private final UserRepository users;
 
-    public AdminWebController(AdminService admin, TelemetryService telemetry) {
+    public AdminWebController(
+            AdminService admin,
+            TelemetryService telemetry,
+            VerificationCodeRepository codes,
+            UserRepository users) {
         this.admin = admin;
         this.telemetry = telemetry;
+        this.codes = codes;
+        this.users = users;
+    }
+
+    /** One live code, with the nickname spelled out for the table. */
+    private record CodeRow(String nickname, String purpose, String email, String code, int attempts, Instant expiresAt) {
     }
 
     @GetMapping("/login")
@@ -111,11 +128,36 @@ public class AdminWebController {
         return "admin/crashes";
     }
 
+    /**
+     * The codes waiting for an answer. This is where the fallback delivery of
+     * {@code CodeDelivery} is read from when no SMTP relay is configured: the panel is
+     * locked to the owner anyway, and the codes expire on their own.
+     */
+    @GetMapping("/codes")
+    public String codes(Model model) {
+        List<VerificationCode> live = codes.findByExpiresAtAfter(Instant.now());
+        Map<UUID, String> names = new HashMap<>();
+        users.findAllById(live.stream().map(VerificationCode::getUserId).toList())
+                .forEach(user -> names.put(user.getId(), user.getNickname()));
+        model.addAttribute("codes", live.stream()
+                .map(code -> new CodeRow(
+                        names.getOrDefault(code.getUserId(), "—"),
+                        code.getPurpose().name(),
+                        code.getEmail() == null ? "—" : code.getEmail(),
+                        code.getCode(),
+                        code.getAttempts(),
+                        code.getExpiresAt()))
+                .toList());
+        addCounters(model);
+        return "admin/codes";
+    }
+
     private void addCounters(Model model) {
         Instant dayAgo = Instant.now().minus(Duration.ofDays(1));
         model.addAttribute("openReports", admin.openReports());
         model.addAttribute("errorsToday", telemetry.serverErrorsSince(dayAgo));
         model.addAttribute("crashesToday", telemetry.crashesSince(dayAgo));
+        model.addAttribute("codesLive", codes.countByExpiresAtAfter(Instant.now()));
     }
 
     /** Board coordinates the way the players see them: column letter and row number. */

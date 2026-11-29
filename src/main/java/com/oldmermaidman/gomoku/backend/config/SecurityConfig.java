@@ -86,6 +86,10 @@ public class SecurityConfig {
                                 "/api/v1/auth/register",
                                 "/api/v1/auth/login",
                                 "/api/v1/auth/refresh",
+                                // A forgotten password means no token: these two are open
+                                // and always answer alike (TZ_BACKEND.md §9).
+                                "/api/v1/auth/password-reset/request",
+                                "/api/v1/auth/password-reset/confirm",
                                 // A crash often happens before signing in; the report is
                                 // worth more than the account it belongs to.
                                 "/api/v1/crash-reports").permitAll()

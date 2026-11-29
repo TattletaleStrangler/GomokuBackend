@@ -31,6 +31,14 @@ public class User {
     @Column(name = "password_hash", nullable = false, length = 100)
     private String passwordHash;
 
+    /**
+     * The address a password reset goes to. Null until the player saves one and types
+     * back the code sent to it — an unconfirmed address is never stored, so a typo
+     * cannot silently break the recovery path (V11__email_reset.sql).
+     */
+    @Column(name = "email", length = 254)
+    private String email;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -71,6 +79,19 @@ public class User {
         return passwordHash;
     }
 
+    public void setPasswordHash(String passwordHash) {
+        this.passwordHash = passwordHash;
+    }
+
+    /** Null until confirmed; see {@link #email}. */
+    public String getEmail() {
+        return email;
+    }
+
+    public void setEmail(String email) {
+        this.email = email;
+    }
+
     public Instant getCreatedAt() {
         return createdAt;
     }
@@ -107,6 +128,8 @@ public class User {
     public void anonymise(Instant now) {
         this.nickname = "del_" + id.toString().replace("-", "").substring(0, 16);
         this.passwordHash = "deleted-" + id;
+        // Personal data: the address would otherwise keep pointing at a real inbox.
+        this.email = null;
         this.deletedAt = now;
     }
 }

@@ -106,6 +106,14 @@ services:
       # Public contact on /legal/privacy and /legal/delete-account: Google Play and
       # RuStore require it, so never leave it empty on a public host.
       LEGAL_CONTACT_EMAIL: ${LEGAL_CONTACT_EMAIL:-}
+      # SMTP relay for the password-reset and email codes (Portainer: same names in the
+      # stack). All empty means the hybrid fallback — the code goes to the log and to
+      # /admin/codes instead of a letter, so the reset keeps working either way.
+      SPRING_MAIL_HOST: ${SPRING_MAIL_HOST:-}
+      SPRING_MAIL_PORT: ${SPRING_MAIL_PORT:-587}
+      SPRING_MAIL_USERNAME: ${SPRING_MAIL_USERNAME:-}
+      SPRING_MAIL_PASSWORD: ${SPRING_MAIL_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:-}
       SERVER_PORT: 8080
       TZ: ${TZ:-UTC}
       # Memory has two knobs because hostings differ: the JVM takes 75 % of the

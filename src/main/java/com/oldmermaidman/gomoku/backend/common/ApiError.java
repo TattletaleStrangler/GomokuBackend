@@ -12,6 +12,10 @@ public enum ApiError {
 
     VALIDATION_FAILED(HttpStatus.BAD_REQUEST),
     NICKNAME_TAKEN(HttpStatus.CONFLICT),
+    /** The address already belongs to another account (V11). */
+    EMAIL_TAKEN(HttpStatus.CONFLICT),
+    /** A confirmation or reset code is wrong, expired or spent (V11). */
+    CODE_INVALID(HttpStatus.BAD_REQUEST),
     BAD_CREDENTIALS(HttpStatus.UNAUTHORIZED),
     TOKEN_INVALID(HttpStatus.UNAUTHORIZED),
     TOKEN_EXPIRED(HttpStatus.UNAUTHORIZED),

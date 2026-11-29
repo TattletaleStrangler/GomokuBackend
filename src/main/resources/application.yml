@@ -1,4 +1,4 @@
-﻿server:
+server:
   port: ${SERVER_PORT:8080}
   # Behind the reverse proxy the client address comes from X-Forwarded-For; the
   # application port itself is never published, so the header cannot be spoofed.
@@ -29,6 +29,24 @@ spring:
   flyway:
     enabled: true
     locations: classpath:db/migration
+
+  mail:
+    # SMTP relay for the password-reset and email-confirmation codes (hybrid delivery
+    # in auth/CodeDelivery): empty host means no relay — the code then goes to the log
+    # and to /admin/codes instead. Values come from .env (SPRING_MAIL_*).
+    host: ${SPRING_MAIL_HOST:}
+    port: ${SPRING_MAIL_PORT:587}
+    username: ${SPRING_MAIL_USERNAME:}
+    password: ${SPRING_MAIL_PASSWORD:}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+          connectiontimeout: 5000
+          timeout: 5000
+          writetimeout: 5000
 
   jackson:
     default-property-inclusion: non_null
@@ -66,6 +84,10 @@ app:
     # Shown on /legal/privacy and /legal/delete-account, and required by Google Play.
     # Set it before publishing: these pages are the public contact point.
     contact-email: ${LEGAL_CONTACT_EMAIL:}
+  mail:
+    # The "From" of the code letters; empty means the relay's own account (most relays
+    # accept only that). Only matters when spring.mail.host is set.
+    from: ${MAIL_FROM:}
   jwt:
     # Secrets come from the environment only; see ../Backend/.env.example.
     secret: ${JWT_SECRET:}

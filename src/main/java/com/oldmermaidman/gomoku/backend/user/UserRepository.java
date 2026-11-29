@@ -18,6 +18,9 @@ public interface UserRepository extends JpaRepository<User, UUID> {
 
     boolean existsByNicknameIgnoreCase(String nickname);
 
+    /** Addresses are unique too (partial unique index in V11). */
+    boolean existsByEmailIgnoreCase(String email);
+
     Optional<User> findByIdAndDeletedAtIsNull(UUID id);
 
     /**

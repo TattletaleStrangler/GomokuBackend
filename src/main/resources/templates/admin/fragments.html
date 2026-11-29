@@ -47,6 +47,7 @@
     <a th:href="@{/admin/reports}">Жалобы <span class="badge" th:text="${openReports}">0</span></a>
     <a th:href="@{/admin/errors}">Ошибки <span class="badge" th:text="${errorsToday}">0</span></a>
     <a th:href="@{/admin/crashes}">Падения <span class="badge" th:text="${crashesToday}">0</span></a>
+    <a th:href="@{/admin/codes}">Коды <span class="badge" th:text="${codesLive}">0</span></a>
     <form class="logout" th:action="@{/admin/logout}" method="post">
         <button type="submit">Выйти</button>
     </form>
