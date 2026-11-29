@@ -15,6 +15,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 
+import java.util.Map;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -166,6 +168,23 @@ class AdminModerationTest extends GameTestSupport {
         assertThat(adminDetails.loadUserByUsername(player.nickname()).getAuthorities())
                 .extracting(Object::toString)
                 .containsExactly("ROLE_ADMIN");
+    }
+
+    /**
+     * The panel is not on the internet (USER_ACTION.md §12): a caller whose address is not
+     * local — what every request through the public proxy looks like, because Spring
+     * resolves the client address from the header Caddy writes — is refused outright,
+     * while a direct one (the SSH tunnel, a browser on the host, this test) is handled as
+     * before.
+     */
+    @Test
+    void thePanelIsRefusedWhenItComesThroughThePublicProxy() throws Exception {
+        assertThat(get("/admin/reports", null).status()).isNotEqualTo(403);
+
+        Response throughProxy = get("/admin/reports", null, Map.of("X-Forwarded-For", "203.0.113.7"));
+
+        assertThat(throughProxy.status()).isEqualTo(403);
+        assertThat(throughProxy.body()).contains("SSH tunnel");
     }
 
     private java.util.UUID idOf(Player player) {

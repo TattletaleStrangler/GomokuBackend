@@ -14,6 +14,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -161,7 +162,13 @@ public abstract class ApiTestSupport {
     }
 
     protected Response get(String path, String token) throws Exception {
+        return get(path, token, Map.of());
+    }
+
+    /** A GET with extra headers, for the rules that look at them (the admin access lock). */
+    protected Response get(String path, String token, Map<String, String> headers) throws Exception {
         HttpRequest.Builder builder = HttpRequest.newBuilder(uri(path)).GET();
+        headers.forEach(builder::header);
         if (token != null) {
             builder.header("Authorization", "Bearer " + token);
         }

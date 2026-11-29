@@ -6,6 +6,7 @@ import com.oldmermaidman.gomoku.backend.common.ErrorWriter;
 import com.oldmermaidman.gomoku.backend.common.RateLimiter;
 import com.oldmermaidman.gomoku.backend.common.RequestLimitFilter;
 import com.oldmermaidman.gomoku.backend.common.RequestLogFilter;
+import com.oldmermaidman.gomoku.backend.moderation.web.AdminAccessFilter;
 import com.oldmermaidman.gomoku.backend.user.AdminUserDetailsService;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Value;
@@ -43,10 +44,14 @@ public class SecurityConfig {
     @Order(1)
     SecurityFilterChain adminFilterChain(
             HttpSecurity http,
-            AdminUserDetailsService admins) throws Exception {
+            AdminUserDetailsService admins,
+            @Value("${app.admin.local-only:true}") boolean adminLocalOnly) throws Exception {
 
         http
                 .securityMatcher("/admin/**")
+                // Runs before the form-login filter: a caller that is not local is
+                // refused without ever touching the session machinery.
+                .addFilterBefore(new AdminAccessFilter(adminLocalOnly), UsernamePasswordAuthenticationFilter.class)
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/admin/login").permitAll()
                         .anyRequest().hasRole("ADMIN"))

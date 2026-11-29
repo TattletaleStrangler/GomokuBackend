@@ -1,4 +1,4 @@
-server:
+﻿server:
   port: ${SERVER_PORT:8080}
   # Behind the reverse proxy the client address comes from X-Forwarded-For; the
   # application port itself is never published, so the header cannot be spoofed.
@@ -57,6 +57,11 @@ app:
     # Register an ordinary account with this nickname first, then restart: it is
     # promoted to administrator and may open /admin. Empty means nobody is promoted.
     nickname: ${ADMIN_NICKNAME:}
+    # The panel is reachable only through an SSH tunnel to the app's loopback port
+    # (USER_ACTION.md §12): a request that arrives through a reverse proxy is refused.
+    # A host that terminates TLS in its own proxy sets this to false and limits the
+    # panel by address there instead.
+    local-only: ${ADMIN_LOCAL_ONLY:true}
   legal:
     # Shown on /legal/privacy and /legal/delete-account, and required by Google Play.
     # Set it before publishing: these pages are the public contact point.

@@ -43,8 +43,19 @@ configs:
         # Strict-Transport-Security and X-Content-Type-Options whenever the request
         # arrived over HTTPS, which Caddy reports in X-Forwarded-Proto.
 
+        # The admin panel is not on the internet: it is opened through an SSH tunnel to
+        # the app's loopback port (USER_ACTION.md §12). The application refuses callers
+        # that are not local as well (ADMIN_LOCAL_ONLY), so this is the first of two locks.
+        @admin path /admin /admin/*
+        respond @admin "The admin panel is available only through an SSH tunnel (USER_ACTION.md §12)." 403
+
         # REST and the WebSocket (/ws/game) both; Caddy upgrades the socket itself.
-        reverse_proxy app:8080
+        reverse_proxy app:8080 {
+          # The client's own address, never a chain the client could have written: the
+          # application trusts this header for the per-address limits and for the admin
+          # lock, so a forged value must not survive the proxy.
+          header_up X-Forwarded-For {remote_host}
+        }
       }
 
 services:
@@ -80,6 +91,9 @@ services:
       JWT_ACCESS_TTL: ${JWT_ACCESS_TTL:-PT15M}
       JWT_REFRESH_TTL: ${JWT_REFRESH_TTL:-P30D}
       ADMIN_NICKNAME: ${ADMIN_NICKNAME:-}
+      # The admin panel is not reachable through this proxy: only through an SSH tunnel
+      # to the loopback port below (USER_ACTION.md §12).
+      ADMIN_LOCAL_ONLY: "true"
       # Public contact on /legal/privacy and /legal/delete-account: Google Play and
       # RuStore require it, so never leave it empty on a public host.
       LEGAL_CONTACT_EMAIL: ${LEGAL_CONTACT_EMAIL:-}
