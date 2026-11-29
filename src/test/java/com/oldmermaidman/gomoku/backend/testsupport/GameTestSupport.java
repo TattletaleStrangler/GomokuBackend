@@ -153,6 +153,11 @@ public abstract class GameTestSupport extends ApiTestSupport {
         return get("/api/v1/games/lobby", player.token());
     }
 
+    /** The lobby with a query string, e.g. {@code "?rule=RENJU&color=BLACK"}. */
+    protected Response lobby(Player player, String query) throws Exception {
+        return get("/api/v1/games/lobby" + query, player.token());
+    }
+
     protected Response history(Player player) throws Exception {
         return history(player, 20);
     }

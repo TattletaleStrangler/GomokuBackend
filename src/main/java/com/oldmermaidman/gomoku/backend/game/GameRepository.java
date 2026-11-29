@@ -81,12 +81,18 @@ public interface GameRepository extends JpaRepository<GameEntity, UUID> {
             @Param("bandMax") int bandMax,
             @Param("now") Instant now);
 
-    /** Public waiting rooms for the lobby; both filters are optional and blocks hide rows. */
+    /**
+     * Public waiting rooms for the lobby; all three filters are optional and blocks hide
+     * rows. {@code color} is the colour the creator took ({@code BLACK}/{@code WHITE}),
+     * or {@code ANY} for the rooms where the joiner still picks — that is what the
+     * colour filter of the lobby screen selects between.
+     */
     @Query(value = """
             select * from games
             where status = 'WAITING' and visibility = 'PUBLIC'
               and (cast(:rule as text) is null or rule = cast(:rule as text))
               and (cast(:timeControl as text) is null or time_control = cast(:timeControl as text))
+              and (cast(:color as text) is null or creator_color = cast(:color as text))
               and not exists (
                     select 1 from blocks b
                     where (b.blocker_id = :viewer and b.blocked_id = black_user_id)
@@ -101,6 +107,7 @@ public interface GameRepository extends JpaRepository<GameEntity, UUID> {
     List<GameEntity> findLobby(
             @Param("rule") String rule,
             @Param("timeControl") String timeControl,
+            @Param("color") String color,
             @Param("viewer") UUID viewer,
             @Param("limit") int limit,
             @Param("now") Instant now);

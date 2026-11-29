@@ -1,6 +1,7 @@
 package com.oldmermaidman.gomoku.backend.game.web;
 
 import com.oldmermaidman.gomoku.backend.auth.AuthenticatedUser;
+import com.oldmermaidman.gomoku.backend.game.domain.ColorChoice;
 import com.oldmermaidman.gomoku.backend.game.domain.Rule;
 import com.oldmermaidman.gomoku.backend.game.domain.TimeControl;
 import com.oldmermaidman.gomoku.backend.game.dto.CreateGameRequest;
@@ -70,13 +71,17 @@ public class GamesController {
         return games.quickMatch(user.id(), request.rule(), request.timeControl(), request.color());
     }
 
-    /** The open-games list; both filters are optional. */
+    /**
+     * The open-games list; all three filters are optional — {@code color} selects the
+     * colour the creator took (or {@code ANY} for the rooms where the joiner picks).
+     */
     @GetMapping("/lobby")
     public List<LobbyGameView> lobby(
             @AuthenticationPrincipal AuthenticatedUser user,
             @RequestParam(required = false) Rule rule,
-            @RequestParam(required = false) TimeControl timeControl) {
-        return games.lobby(user.id(), rule, timeControl);
+            @RequestParam(required = false) TimeControl timeControl,
+            @RequestParam(required = false) ColorChoice color) {
+        return games.lobby(user.id(), rule, timeControl, color);
     }
 
     /** The caller's finished games, newest first; the moves come from `/{id}`. */

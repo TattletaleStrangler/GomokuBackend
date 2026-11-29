@@ -197,12 +197,20 @@ public class GameService {
         return snapshot(game, userId, List.of());
     }
 
-    /** Public rooms waiting for an opponent, oldest first (FEATURES.md, lobby). */
+    /**
+     * Public rooms waiting for an opponent, oldest first (FEATURES.md, lobby).
+     *
+     * <p>All three filters are optional: {@code rule} and {@code timeControl} are the
+     * settings of the room, {@code color} the colour its creator took — or
+     * {@code ColorChoice.ANY} for the rooms where the joiner still picks.
+     */
     @Transactional(readOnly = true)
-    public List<LobbyGameView> lobby(UUID userId, Rule rule, TimeControl timeControl) {
+    public List<LobbyGameView> lobby(
+            UUID userId, Rule rule, TimeControl timeControl, ColorChoice color) {
         List<GameEntity> rooms = games.findLobby(
                 rule == null ? null : rule.name(),
                 timeControl == null ? null : timeControl.name(),
+                color == null ? null : color.name(),
                 userId,
                 LOBBY_LIMIT,
                 clock.instant());
