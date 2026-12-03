@@ -65,7 +65,13 @@ public interface UserRepository extends JpaRepository<User, UUID> {
     }
 
     /**
-     * The leaderboard: players with at least one finished game, best rating first.
+     * The leaderboard: players with at least one finished <b>ranked</b> game, best
+     * rating first.
+     *
+     * <p>Only ranked games settle the rating, so the board ranks them and shows their
+     * record — the same rule the profile record follows since 0.20.0. A friendly room
+     * by code touches neither, so a player whose games are all friendly has no rating
+     * story to tell here and is left off the list.
      *
      * <p>One aggregate query instead of a stats query per row; the tables are small and
      * the result is capped by {@code limit}. Deleted accounts are anonymised and stay
@@ -79,7 +85,7 @@ public interface UserRepository extends JpaRepository<User, UUID> {
                                          or (g.white_user_id = u.id and g.result = 'BLACK_WIN')) as losses,
                    count(g.id) filter (where g.result = 'DRAW') as draws
             from users u
-            join games g on g.status = 'FINISHED'
+            join games g on g.status = 'FINISHED' and g.ranked = true
                  and (g.black_user_id = u.id or g.white_user_id = u.id)
             where u.deleted_at is null
             group by u.id, u.nickname, u.rating

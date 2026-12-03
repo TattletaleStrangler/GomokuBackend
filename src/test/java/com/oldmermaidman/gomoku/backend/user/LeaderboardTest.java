@@ -56,6 +56,37 @@ class LeaderboardTest extends GameTestSupport {
         assertThat(board.numbers(propertyOf(bob, "rating")).get(0)).isLessThan(1900);
     }
 
+    /**
+     * The board shows the rating's own record (the same rule as the profile since
+     * 0.20.0): a friendly room by code settles no rating, so it settles no wins here
+     * either — and a player whose games are all friendly never enters the list.
+     */
+    @Test
+    void theLeaderboardCountsRankedGamesOnly() throws Exception {
+        Player winner = newPlayer();
+        Player loser = newPlayer();
+        Player friend = newPlayer();
+
+        // Ranked: quick match, the guest took black, black resigns.
+        quickMatch(winner, "FREESTYLE", "RAPID");
+        Response matched = quickMatch(loser, "FREESTYLE", "RAPID");
+        assertThat(matched.text("$.status")).isEqualTo("ACTIVE");
+        action(loser, matched.text("$.gameId"), "resign");
+
+        // Friendly: the same winner takes a room-by-code game as well.
+        String friendly = openGame(friend, winner, "UNTIMED");
+        action(friend, friendly, "resign");
+
+        Response board = leaderboard(winner);
+        assertThat(board.numbers(propertyOf(winner, "wins")))
+                .as("only the ranked win counts")
+                .containsExactly(1);
+        assertThat(board.numbers(propertyOf(winner, "losses"))).containsExactly(0);
+
+        // The friend played a finished game too — but none of it was ranked.
+        assertThat(leaderboard(friend).size(of(friend))).isZero();
+    }
+
     @Test
     void aPlayerWithoutFinishedGamesIsNotListed() throws Exception {
         Player fresh = newPlayer();
