@@ -32,7 +32,12 @@ public interface UserRepository extends JpaRepository<User, UUID> {
     Optional<User> lockById(@Param("id") UUID id);
 
     /**
-     * Wins, losses and draws of a player over finished games.
+     * Wins, losses and draws of a player over finished <b>ranked</b> games.
+     *
+     * <p>Only ranked games settle the rating, so the record shown next to it on the
+     * profile counts them too: a friendly room by code changes nothing and must not
+     * change the record (the owner's rule, 0.20.0). The leaderboard keeps its own
+     * query below.
      *
      * <p>Native because the game tables are not mapped to entities yet; the query
      * moves to the games module once it exists.
@@ -45,7 +50,8 @@ public interface UserRepository extends JpaRepository<User, UUID> {
                                   or (white_user_id = :id and result = 'BLACK_WIN')) as losses,
               count(*) filter (where result = 'DRAW') as draws
             from games
-            where status = 'FINISHED' and (black_user_id = :id or white_user_id = :id)
+            where status = 'FINISHED' and ranked = true
+              and (black_user_id = :id or white_user_id = :id)
             """, nativeQuery = true)
     StatsRow statsFor(@Param("id") UUID id);
 
