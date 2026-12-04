@@ -3,6 +3,7 @@ package com.oldmermaidman.gomoku.backend.auth;
 import com.oldmermaidman.gomoku.backend.auth.dto.ConfirmCodeRequest;
 import com.oldmermaidman.gomoku.backend.auth.dto.CredentialsRequest;
 import com.oldmermaidman.gomoku.backend.auth.dto.EmailRequest;
+import com.oldmermaidman.gomoku.backend.auth.dto.PasswordChangeRequest;
 import com.oldmermaidman.gomoku.backend.auth.dto.PasswordResetConfirmRequest;
 import com.oldmermaidman.gomoku.backend.auth.dto.PasswordResetRequest;
 import com.oldmermaidman.gomoku.backend.auth.dto.ProfileResponse;
@@ -185,10 +186,14 @@ public class AuthService {
         Instant now = Instant.now();
 
         if (stored.isRevoked()) {
-            // A rotated token came back: assume it was stolen and end every session.
-            // The revocation is committed even though the request is then rejected.
-            revocationTransaction.executeWithoutResult(
-                    status -> refreshTokens.revokeAllForUser(stored.getUserId(), now));
+            // A rotated token came back: it was replaced, so somebody is replaying a
+            // chain they should not have — end every session. A token revoked without a
+            // replacement (logout, password change, ban) is simply dead: presenting it
+            // again is a 401, but it must not sign the other devices out.
+            if (stored.getReplacedBy() != null) {
+                revocationTransaction.executeWithoutResult(
+                        status -> refreshTokens.revokeAllForUser(stored.getUserId(), now));
+            }
             throw new ApiException(ApiError.TOKEN_INVALID, "Refresh token has already been used");
         }
         if (stored.isExpired(now)) {
@@ -323,6 +328,54 @@ public class AuthService {
     @Scheduled(initialDelay = 60_000, fixedDelay = 3_600_000)
     public void purgeExpiredCodes() {
         codes.deleteAll(codes.findByExpiresAtBefore(Instant.now()));
+    }
+
+    // ---- changing the password (0.22.0) -----------------------------------
+
+    /**
+     * Replaces the password of a signed-in account under its current password.
+     *
+     * <p>The current password is the proof: a stolen access token alone must not let
+     * somebody change the password and lock the owner out. Every other session ends with
+     * the change — whoever held a refresh token before it is signed out — while the
+     * device that made the change keeps its own session alive (see
+     * {@link #revokeOtherSessions}).
+     */
+    @Transactional
+    public void changePassword(UUID userId, PasswordChangeRequest request) {
+        User user = activeUser(userId);
+        if (!passwordEncoder.matches(request.currentPassword(), user.getPasswordHash())) {
+            throw new ApiException(ApiError.BAD_CREDENTIALS, "Wrong password");
+        }
+
+        user.setPasswordHash(passwordEncoder.encode(request.newPassword()));
+        users.save(user);
+        revokeOtherSessions(userId, request.refreshToken(), Instant.now());
+        log.info("password: {} changed the password", user.getNickname());
+    }
+
+    /**
+     * Ends every session of the account except the caller's own. The refresh token of the
+     * changing device is kept, so the screen the password was changed on stays signed in;
+     * an unknown token, a revoked one or one of another account keeps nothing and every
+     * session ends (a call without a usable token is treated as "revoke everything").
+     */
+    private void revokeOtherSessions(UUID userId, String rawRefreshToken, Instant now) {
+        if (rawRefreshToken == null || rawRefreshToken.isBlank()) {
+            refreshTokens.revokeAllForUser(userId, now);
+            return;
+        }
+        UUID keep = refreshTokens.findByTokenHash(hash(rawRefreshToken))
+                .filter(token -> token.getUserId().equals(userId))
+                .filter(token -> !token.isRevoked() && !token.isExpired(now))
+                .map(RefreshToken::getId)
+                .orElse(null);
+
+        if (keep == null) {
+            refreshTokens.revokeAllForUser(userId, now);
+        } else {
+            refreshTokens.revokeAllForUserExcept(userId, keep, now);
+        }
     }
 
     /** Checks the typed code against the one waiting, counting the wrong answers. */

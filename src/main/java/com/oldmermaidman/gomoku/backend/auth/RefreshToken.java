@@ -73,6 +73,15 @@ public class RefreshToken {
         return revokedAt != null;
     }
 
+    /**
+     * The token that replaced this one on rotation, or null when the session simply
+     * ended (logout, password change, a ban). The difference matters on a replayed
+     * token: a rotated one is being replayed, a revoked one is just dead.
+     */
+    public UUID getReplacedBy() {
+        return replacedBy;
+    }
+
     public boolean isExpired(Instant now) {
         return !expiresAt.isAfter(now);
     }

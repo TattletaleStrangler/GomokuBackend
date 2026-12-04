@@ -121,6 +121,26 @@ class AuthApiTest extends ApiTestSupport {
         assertThat(post("/api/v1/auth/refresh", refreshBody(refreshToken), null).status()).isEqualTo(401);
     }
 
+    /**
+     * A logged-out token is dead, but it was not rotated — presenting it again is not
+     * proof of theft and must not sign the other devices out (the password change keeps
+     * its own session the same way).
+     */
+    @Test
+    void aTokenDiedByLogoutDoesNotEndOtherSessions() throws Exception {
+        String nickname = nickname();
+        Response first = register(nickname, "password-123");
+        String myRefresh = first.text("$.refreshToken");
+        String otherRefresh = post("/api/v1/auth/login", credentials(nickname, "password-123"), null)
+                .text("$.refreshToken");
+
+        assertThat(post("/api/v1/auth/logout", refreshBody(myRefresh), first.text("$.accessToken")).status())
+                .isEqualTo(204);
+
+        assertThat(post("/api/v1/auth/refresh", refreshBody(myRefresh), null).status()).isEqualTo(401);
+        assertThat(post("/api/v1/auth/refresh", refreshBody(otherRefresh), null).status()).isEqualTo(200);
+    }
+
     @Test
     void deletingAnAccountAnonymisesItAndBlocksLogin() throws Exception {
         String nickname = nickname();
