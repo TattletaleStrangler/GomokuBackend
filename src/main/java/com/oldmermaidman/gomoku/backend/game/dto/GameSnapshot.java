@@ -62,9 +62,16 @@ public record GameSnapshot(
 
     /**
      * One player: {@code rating} is their current Elo, {@code ratingDelta} the change a
-     * just-finished ranked game produced (null in every other case).
+     * just-finished ranked game produced (null in every other case), and {@code deleted}
+     * says the account was anonymised — the nickname is then a {@code del_} placeholder
+     * and must not be shown as a name (the client renders "deleted player" instead).
      */
-    public record PlayerView(UUID userId, String nickname, Integer rating, Integer ratingDelta) {
+    public record PlayerView(
+            UUID userId,
+            String nickname,
+            Integer rating,
+            Integer ratingDelta,
+            boolean deleted) {
     }
 
     public record MoveView(int ply, int x, int y, String color) {

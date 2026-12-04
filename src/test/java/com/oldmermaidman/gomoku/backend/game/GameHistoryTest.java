@@ -118,6 +118,27 @@ class GameHistoryTest extends GameTestSupport {
     }
 
     @Test
+    void anAnonymisedOpponentIsFlaggedInHistoryAndInTheReplay() throws Exception {
+        Player alice = newPlayer();
+        Player bob = newPlayer();
+        String gameId = openGame(alice, bob, "UNTIMED");
+        action(alice, gameId, "resign");
+
+        // Bob deletes the account: the game stays in Alice's history, but the nickname
+        // is now a del_ placeholder and the flag says it is not a name to show (0.23.0).
+        assertThat(delete("/api/v1/auth/account", "{\"password\":\"password-123\"}", bob.token()).status())
+                .isEqualTo(204);
+
+        Response history = history(alice);
+        assertThat(history.flag("$[0].opponentDeleted")).isTrue();
+        assertThat(history.text("$[0].opponentNickname")).startsWith("del_");
+
+        Response replay = snapshot(alice, gameId);
+        assertThat(replay.flag("$.white.deleted")).isTrue();
+        assertThat(replay.text("$.white.nickname")).startsWith("del_");
+    }
+
+    @Test
     void historyHonoursTheLimit() throws Exception {
         Player alice = newPlayer();
         Player bob = newPlayer();

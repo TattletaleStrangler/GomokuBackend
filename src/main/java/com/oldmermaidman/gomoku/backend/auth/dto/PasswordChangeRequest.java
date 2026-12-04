@@ -1,7 +1,7 @@
 package com.oldmermaidman.gomoku.backend.auth.dto;
 
+import com.oldmermaidman.gomoku.backend.auth.Password;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.Size;
 
 /**
  * Changes the password of a signed-in account (TZ_BACKEND.md §7).
@@ -11,8 +11,8 @@ import jakarta.validation.constraints.Size;
  * the change is optional — when it is sent, that session survives and every other one is
  * ended, so the player is not thrown out of the screen they are using.
  *
- * <p>Same borders as {@link CredentialsRequest}: 8–72 characters, the upper bound being
- * what BCrypt actually reads.
+ * <p>Same borders as {@link CredentialsRequest}: 8 characters at least and 72 UTF-8
+ * bytes at most ({@link Password}), the upper bound being what BCrypt reads.
  */
 public record PasswordChangeRequest(
 
@@ -20,7 +20,7 @@ public record PasswordChangeRequest(
         String currentPassword,
 
         @NotBlank
-        @Size(min = 8, max = 72, message = "8-72 characters")
+        @Password
         String newPassword,
 
         /** The caller's own refresh token; null or blank revokes every session. */

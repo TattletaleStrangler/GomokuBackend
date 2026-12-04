@@ -60,6 +60,13 @@ management:
     health:
       probes:
         enabled: true
+  health:
+    # SMTP is optional by design (auth/CodeDelivery falls back to the log and
+    # /admin/codes), so an unconfigured or unreachable relay must not turn the whole
+    # service DOWN: with an empty SPRING_MAIL_HOST the mail indicator used to fail and
+    # the Docker healthcheck (grep "status":"UP") marked the container unhealthy forever.
+    mail:
+      enabled: false
 
 springdoc:
   swagger-ui:

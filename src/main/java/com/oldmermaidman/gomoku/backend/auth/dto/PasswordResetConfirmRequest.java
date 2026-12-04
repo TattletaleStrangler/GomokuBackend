@@ -1,8 +1,8 @@
 package com.oldmermaidman.gomoku.backend.auth.dto;
 
+import com.oldmermaidman.gomoku.backend.auth.Password;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
-import jakarta.validation.constraints.Size;
 
 /**
  * Replaces the password with the code from the email.
@@ -23,6 +23,6 @@ public record PasswordResetConfirmRequest(
         String code,
 
         @NotBlank
-        @Size(min = 8, max = 72, message = "8-72 characters")
+        @Password
         String newPassword) {
 }

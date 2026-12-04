@@ -277,6 +277,7 @@ public class GameService {
                             me == null ? null : me.name(),
                             opponent == null ? null : opponent.getNickname(),
                             opponent == null ? null : opponent.getRating(),
+                            opponent != null && opponent.isDeleted(),
                             delta,
                             game.getFinishedAt(),
                             Math.max(0, game.getPly() - 1));
@@ -1168,7 +1169,8 @@ public class GameService {
                 userId,
                 user == null ? null : user.getNickname(),
                 user == null ? null : user.getRating(),
-                ratingDelta);
+                ratingDelta,
+                user != null && user.isDeleted());
     }
 
     private static GameSnapshot.ClockView clocksOf(GameEntity game, Instant now, Stone running) {

@@ -1,15 +1,16 @@
 package com.oldmermaidman.gomoku.backend.auth.dto;
 
+import com.oldmermaidman.gomoku.backend.auth.Password;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
-import jakarta.validation.constraints.Size;
 
 /**
  * Registration and login have the same shape, so they share this request.
  *
  * <p>BCrypt only looks at the first 72 bytes of a password, hence the upper bound: a
  * longer password would silently be truncated and two different passwords would open
- * the same account.
+ * the same account. The bound is counted in UTF-8 bytes by {@link Password}; the error
+ * lands under {@code details.password}, the field the client knows.
  */
 public record CredentialsRequest(
 
@@ -18,6 +19,6 @@ public record CredentialsRequest(
         String nickname,
 
         @NotBlank
-        @Size(min = 8, max = 72, message = "8-72 characters")
+        @Password
         String password) {
 }

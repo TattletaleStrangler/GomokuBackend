@@ -161,6 +161,27 @@ class AuthApiTest extends ApiTestSupport {
         assertThat(register(nickname, "password-456").status()).isEqualTo(201);
     }
 
+    /**
+     * BCrypt reads 72 bytes, not 72 characters: 37 Cyrillic letters are 74 bytes and
+     * would be silently cut, so registration refuses them (0.23.0). The minimum stays a
+     * character rule — it is about typing, not about the hash.
+     */
+    @Test
+    void aPasswordIsBoundedByBytesNotCharacters() throws Exception {
+        Response tooLong = post("/api/v1/auth/register",
+                credentials(nickname(), "я".repeat(37)), null);
+        assertThat(tooLong.status()).isEqualTo(400);
+        assertThat(tooLong.text("$.code")).isEqualTo("VALIDATION_FAILED");
+
+        Response tooShort = post("/api/v1/auth/register",
+                credentials(nickname(), "я".repeat(4)), null);
+        assertThat(tooShort.status()).isEqualTo(400);
+
+        // 24 Cyrillic letters are 48 bytes and 24 characters: well inside both borders.
+        assertThat(post("/api/v1/auth/register",
+                credentials(nickname(), "я".repeat(24)), null).status()).isEqualTo(201);
+    }
+
     @Test
     void aWrongPasswordDoesNotDeleteTheAccount() throws Exception {
         Response registered = register(nickname(), "password-123");
