@@ -3,6 +3,8 @@
 **Java 21 + Spring Boot 4.2 + PostgreSQL 17 + Flyway + Docker.**
 Техническое задание — [`../TZ_BACKEND.md`](../TZ_BACKEND.md), действия владельца —
 [`../USER_ACTION.md`](../USER_ACTION.md), состояние клиента — [`../Gomoku/README.md`](../Gomoku/README.md).
+Ручные операции администратора (вход в админку, SSH, бэкапы, восстановление, модерация) —
+[`ADMIN_GUIDE.md`](ADMIN_GUIDE.md).
 
 ## Что реализовано (MVP 0.24.0 по ТЗ)
 
