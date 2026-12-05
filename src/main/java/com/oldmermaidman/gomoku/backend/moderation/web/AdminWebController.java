@@ -17,7 +17,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 
 import java.security.Principal;
-import java.time.Duration;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
@@ -39,16 +38,19 @@ public class AdminWebController {
     private final TelemetryService telemetry;
     private final VerificationCodeRepository codes;
     private final UserRepository users;
+    private final AdminCounters counters;
 
     public AdminWebController(
             AdminService admin,
             TelemetryService telemetry,
             VerificationCodeRepository codes,
-            UserRepository users) {
+            UserRepository users,
+            AdminCounters counters) {
         this.admin = admin;
         this.telemetry = telemetry;
         this.codes = codes;
         this.users = users;
+        this.counters = counters;
     }
 
     /** One live code, with the nickname spelled out for the table. */
@@ -70,7 +72,7 @@ public class AdminWebController {
         model.addAttribute("rows", admin.queue(status));
         model.addAttribute("status", status);
         model.addAttribute("statuses", ReportStatus.values());
-        addCounters(model);
+        counters.add(model);
         return "admin/reports";
     }
 
@@ -80,7 +82,7 @@ public class AdminWebController {
         model.addAttribute("card", card);
         model.addAttribute("moveLabels", labels(card.moves()));
         model.addAttribute("actions", ActionKind.values());
-        addCounters(model);
+        counters.add(model);
         return "admin/report";
     }
 
@@ -88,7 +90,7 @@ public class AdminWebController {
     public String user(@PathVariable UUID id, Model model) {
         model.addAttribute("card", admin.userCard(id));
         model.addAttribute("actions", ActionKind.values());
-        addCounters(model);
+        counters.add(model);
         return "admin/user";
     }
 
@@ -117,14 +119,14 @@ public class AdminWebController {
     @GetMapping("/errors")
     public String errors(Model model) {
         model.addAttribute("errors", telemetry.recentErrors());
-        addCounters(model);
+        counters.add(model);
         return "admin/errors";
     }
 
     @GetMapping("/crashes")
     public String crashes(Model model) {
         model.addAttribute("groups", telemetry.crashGroups());
-        addCounters(model);
+        counters.add(model);
         return "admin/crashes";
     }
 
@@ -148,16 +150,8 @@ public class AdminWebController {
                         code.getAttempts(),
                         code.getExpiresAt()))
                 .toList());
-        addCounters(model);
+        counters.add(model);
         return "admin/codes";
-    }
-
-    private void addCounters(Model model) {
-        Instant dayAgo = Instant.now().minus(Duration.ofDays(1));
-        model.addAttribute("openReports", admin.openReports());
-        model.addAttribute("errorsToday", telemetry.serverErrorsSince(dayAgo));
-        model.addAttribute("crashesToday", telemetry.crashesSince(dayAgo));
-        model.addAttribute("codesLive", codes.countByExpiresAtAfter(Instant.now()));
     }
 
     /** Board coordinates the way the players see them: column letter and row number. */

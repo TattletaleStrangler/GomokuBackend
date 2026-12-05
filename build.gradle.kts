@@ -4,7 +4,7 @@ plugins {
 }
 
 group = "com.oldmermaidman.gomoku"
-version = "0.23.0"
+version = "0.24.0"
 
 repositories {
     mavenCentral()

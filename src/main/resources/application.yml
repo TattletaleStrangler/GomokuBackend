@@ -95,6 +95,13 @@ app:
     # The "From" of the code letters; empty means the relay's own account (most relays
     # accept only that). Only matters when spring.mail.host is set.
     from: ${MAIL_FROM:}
+  backup:
+    # The backup container writes its dumps into a volume mounted read-only here; the
+    # panel lists them and offers them for download. "Back up now" is a request file in
+    # the second volume: the application image has no pg_dump on purpose, because only
+    # the backup image is built on the same PostgreSQL version as the database.
+    directory: ${BACKUP_DIR:/backups}
+    request-directory: ${BACKUP_REQUEST_DIR:/requests}
   jwt:
     # Secrets come from the environment only; see ../Backend/.env.example.
     secret: ${JWT_SECRET:}

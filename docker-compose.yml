@@ -13,6 +13,9 @@ services:
       - "127.0.0.1:${POSTGRES_HOST_PORT:-5432}:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
+      # The dumps are readable from here as well, so a restore can be run with one
+      # command inside this container (USER_ACTION.md §13).
+      - pg_backups:/backups:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
@@ -51,6 +54,13 @@ services:
       JAVA_OPTS: ${JAVA_OPTS:-}
       SERVER_PORT: 8080
       TZ: ${TZ:-UTC}
+      # The panel reads the dumps here and drops "back up now" requests into the second
+      # directory; the backup service below owns both volumes.
+      BACKUP_DIR: /backups
+      BACKUP_REQUEST_DIR: /requests
+    volumes:
+      - pg_backups:/backups:ro
+      - pg_backup_requests:/requests
     ports:
       - "${SERVER_PORT:-8080}:8080"
     healthcheck:
@@ -61,5 +71,35 @@ services:
       start_period: 40s
     restart: unless-stopped
 
+  # Backups of the database (FEATURES.md, «Бэкапы»): a compressed dump every day, a
+  # weekly restore check and a retention of two weeks of dailies plus monthly points.
+  # It runs on the same postgres image as the database, so pg_dump always matches the
+  # server version; the application image has no pg_dump on purpose.
+  backup:
+    build: ./backup
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGHOST: postgres
+      PGPORT: 5432
+      PGDATABASE: ${POSTGRES_DB:-gomoku}
+      PGUSER: ${POSTGRES_USER:-gomoku}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      # All of these have defaults in the image; the values below only make them visible
+      # to the stack. See BACKUP_* in .env.example.
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+      BACKUP_KEEP_MONTHS: ${BACKUP_KEEP_MONTHS:-6}
+      BACKUP_CRON: ${BACKUP_CRON:-0 3 * * *}
+      BACKUP_VERIFY_CRON: ${BACKUP_VERIFY_CRON:-0 4 * * 0}
+      BACKUP_ON_START: ${BACKUP_ON_START:-true}
+      TZ: ${TZ:-UTC}
+    volumes:
+      - pg_backups:/backups
+      - pg_backup_requests:/requests
+    restart: unless-stopped
+
 volumes:
   pgdata:
+  pg_backups:
+  pg_backup_requests:

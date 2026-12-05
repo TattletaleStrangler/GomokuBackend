@@ -8,6 +8,7 @@ import com.oldmermaidman.gomoku.backend.common.RequestLimitFilter;
 import com.oldmermaidman.gomoku.backend.common.RequestLogFilter;
 import com.oldmermaidman.gomoku.backend.moderation.web.AdminAccessFilter;
 import com.oldmermaidman.gomoku.backend.user.AdminUserDetailsService;
+import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -82,6 +83,11 @@ public class SecurityConfig {
                 .httpBasic(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
+                        // An exception on an admin page is forwarded to /error, which is not
+                        // under /admin: without this the error dispatch met the API chain and
+                        // the page answered with a misleading 401 instead of the real 500.
+                        // The dispatch is internal (the container forwards it), not a caller.
+                        .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(HttpMethod.POST,
                                 "/api/v1/auth/register",
                                 "/api/v1/auth/login",

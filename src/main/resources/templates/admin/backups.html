@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{admin/fragments :: head('Бэкапы')}"></head>
+<body>
+<nav th:replace="~{admin/fragments :: nav}"></nav>
+<main>
+    <h1>Бэкапы</h1>
+    <p class="muted">
+        Дамп базы снимает отдельный контейнер <code>backup</code>: раз в сутки и по кнопке
+        ниже. Раз в неделю он же восстанавливает самый свежий дамп в одноразовую базу и
+        проверяет, что схема и данные читаются. Эта страница только читает каталог с
+        копиями и умеет отдать файл — сама она ничего не снимает.
+    </p>
+
+    <p class="muted" th:if="${requested == 'ok'}">
+        Запрос отправлен: через несколько секунд копия появится в таблице ниже.
+    </p>
+    <p class="error" th:if="${requested == 'failed'}">
+        Не удалось отправить запрос: каталог запросов недоступен (том не смонтирован или
+        контейнер ещё не поправил права).
+    </p>
+
+    <div class="card" th:unless="${available}">
+        <p class="error">
+            Каталог бэкапов не смонтирован: <code th:text="${directory}">/backups</code>.
+        </p>
+        <p class="muted">
+            Так выглядит запуск без сервиса <code>backup</code> — например, приложение из
+            IDE. В стеке из <code>docker-compose.yml</code> страница заполняется сама.
+        </p>
+    </div>
+
+    <div th:if="${available}">
+        <div class="cards">
+            <div class="card">
+                <span class="muted">Последний бэкап</span>
+                <b th:text="${lastBackup == null ? '—' : lastBackup.result}">—</b>
+                <span th:if="${lastBackup != null}"
+                      th:text="${lastBackup.at + ' · ' + lastBackup.file}"></span>
+            </div>
+            <div class="card">
+                <span class="muted">Проверка восстановления</span>
+                <b th:text="${lastVerify == null ? '—' : lastVerify.result}">—</b>
+                <span th:if="${lastVerify != null}"
+                      th:text="${lastVerify.at + ' · ' + lastVerify.file}"></span>
+            </div>
+            <div class="card">
+                <span class="muted">Копий на сервере</span>
+                <b th:text="${rows.size()}">0</b>
+            </div>
+        </div>
+
+        <p class="error" th:if="${lastBackup != null and lastBackup.result != 'ok'}">
+            Последний бэкап не удался: <span th:text="${lastBackup.message}"></span>
+        </p>
+        <p class="error" th:if="${lastVerify != null and lastVerify.result != 'ok'}">
+            Проверка восстановления не прошла: <span th:text="${lastVerify.message}"></span>
+        </p>
+        <p class="muted" th:if="${lastVerify != null and lastVerify.result == 'ok'}">
+            Восстановлено: <span th:text="${lastVerify.detail}"></span>
+        </p>
+
+        <form class="act" th:action="@{/admin/backups/run}" method="post">
+            <button type="submit">Сделать сейчас</button>
+            <span class="muted" th:if="${pending > 0}"
+                  th:text="|Запрос уже в очереди: ${pending}|"></span>
+        </form>
+
+        <h2>Файлы</h2>
+        <table>
+            <tr>
+                <th>Файл</th><th>Создан</th><th>Размер</th><th>Скачать</th>
+            </tr>
+            <tr th:each="row : ${rows}">
+                <td class="moves" th:text="${row.name}">gomoku-2026-12-05_030000.dump</td>
+                <td th:text="${row.createdAt}">05.12.2026 03:00 UTC</td>
+                <td th:text="${row.size}">120 КБ</td>
+                <td><a th:href="@{'/admin/backups/download/' + ${row.name}}">скачать</a></td>
+            </tr>
+        </table>
+        <p class="muted" th:if="${rows.isEmpty()}">Копий пока нет.</p>
+
+        <p class="muted">
+            Скачайте копию и уберите её с сервера: дамп на том же диске не спасает, если
+            потерян сам сервер. Пошаговое восстановление — <code>USER_ACTION.md</code> §13.
+        </p>
+    </div>
+</main>
+</body>
+</html>

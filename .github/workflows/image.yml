@@ -17,6 +17,9 @@ env:
   # answers a wrong owner with `denied: not_found: owner not found`, which says nothing
   # about the actual mistake, so the step below checks the path before the build.
   IMAGE: ghcr.io/tattletalestrangler/gomokubackend
+  # Backups run in their own image, built from backup/Dockerfile on the same PostgreSQL
+  # version as the database (the application image deliberately has no pg_dump).
+  IMAGE_BACKUP: ghcr.io/tattletalestrangler/gomokubackup
 
 jobs:
   test:
@@ -49,13 +52,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Check the image path against the repository owner
+      - name: Check the image paths against the repository owner
         run: |
           owner=$(echo "$GITHUB_REPOSITORY_OWNER" | tr '[:upper:]' '[:lower:]')
-          case "$IMAGE" in
-            "$REGISTRY/$owner/"*) echo "publishing to $IMAGE" ;;
-            *) echo "::error::IMAGE must start with $REGISTRY/$owner/ but is $IMAGE"; exit 1 ;;
-          esac
+          for image in "$IMAGE" "$IMAGE_BACKUP"; do
+            case "$image" in
+              "$REGISTRY/$owner/"*) echo "publishing to $image" ;;
+              *) echo "::error::image must start with $REGISTRY/$owner/ but is $image"; exit 1 ;;
+            esac
+          done
 
       # The server version from build.gradle.kts becomes the image tag, so a deploy
       # can be pinned to a version instead of `latest`.
@@ -95,3 +100,23 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      # The backup image: same tags, so a deploy can pin both images to one version.
+      - uses: docker/metadata-action@v5
+        id: backup-meta
+        with:
+          images: ${{ env.IMAGE_BACKUP }}
+          tags: |
+            type=raw,value=${{ steps.version.outputs.value }}
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=sha,format=short
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: backup
+          file: backup/Dockerfile
+          push: true
+          tags: ${{ steps.backup-meta.outputs.tags }}
+          labels: ${{ steps.backup-meta.outputs.labels }}
+          cache-from: type=gha,scope=backup
+          cache-to: type=gha,mode=max,scope=backup

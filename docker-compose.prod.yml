@@ -75,6 +75,9 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
     volumes:
       - pgdata:/var/lib/postgresql/data
+      # Readable from here too, so a restore is one command inside this container
+      # (USER_ACTION.md §13).
+      - pg_backups:/backups:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
@@ -123,6 +126,13 @@ services:
       # Swagger is a development tool; a public host does not need it (TZ_BACKEND.md §14).
       SPRINGDOC_API_DOCS_ENABLED: "false"
       SPRINGDOC_SWAGGER_UI_ENABLED: "false"
+      # The backup container owns both volumes; the panel only reads the dumps and drops
+      # a request file for "back up now".
+      BACKUP_DIR: /backups
+      BACKUP_REQUEST_DIR: /requests
+    volumes:
+      - pg_backups:/backups:ro
+      - pg_backup_requests:/requests
     ports:
       # The public way in is Caddy; this mapping stays on the loopback, where it is handy
       # for `curl` and for a smoke test from the host itself (USER_ACTION.md §13).
@@ -155,7 +165,41 @@ services:
     mem_limit: ${CADDY_MEM_LIMIT:-128m}
     restart: unless-stopped
 
+  # Backups of the database: a compressed dump every day, a weekly restore check and a
+  # retention of two weeks of dailies plus monthly points. The image is built next to
+  # the application image (backup/Dockerfile, .github/workflows/image.yml) and pulls the
+  # same postgres version as the database, so pg_dump never meets a version mismatch.
+  #
+  # The dumps live in the pg_backups volume and are downloaded from the panel
+  # (Admin panel → Бэкапы): a copy on the same disk does not save you from losing the
+  # server, so download one and keep it elsewhere (USER_ACTION.md §13).
+  backup:
+    image: ghcr.io/tattletalestrangler/gomokubackup:${BACKUP_IMAGE_TAG:-latest}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGHOST: postgres
+      PGPORT: 5432
+      PGDATABASE: ${POSTGRES_DB:-gomoku}
+      PGUSER: ${POSTGRES_USER:-gomoku}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      # Defaults are in the image; the stack only passes overrides. See .env.example.
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+      BACKUP_KEEP_MONTHS: ${BACKUP_KEEP_MONTHS:-6}
+      BACKUP_CRON: ${BACKUP_CRON:-0 3 * * *}
+      BACKUP_VERIFY_CRON: ${BACKUP_VERIFY_CRON:-0 4 * * 0}
+      BACKUP_ON_START: ${BACKUP_ON_START:-true}
+      TZ: ${TZ:-UTC}
+    volumes:
+      - pg_backups:/backups
+      - pg_backup_requests:/requests
+    mem_limit: ${BACKUP_MEM_LIMIT:-256m}
+    restart: unless-stopped
+
 volumes:
   pgdata:
   caddy_data:
   caddy_config:
+  pg_backups:
+  pg_backup_requests:
