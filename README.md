@@ -62,7 +62,7 @@ Gradle должен работать на JDK 21 или новее: компил
 ## Развёртывание
 
 Образ для прода собирает GitHub Actions (`.github/workflows/image.yml`): сначала прогон
-204 тестов, затем публикация в GHCR двух образов — приложения (`ghcr.io/tattletalestrangler/gomokubackend`)
+204 теста, затем публикация в GHCR двух образов — приложения (`ghcr.io/tattletalestrangler/gomokubackend`)
 и бэкапа (`ghcr.io/tattletalestrangler/gomokubackup`) с одинаковыми тегами `latest`,
 версией сервера из `build.gradle.kts` и `sha-<короткий хеш>`. Образ без зелёных тестов
 не публикуется.
